@@ -137,11 +137,11 @@ async function writeDoc(docId, data) {
 }
 
 /**
- * Cold boot load: fetches config_master, master_employees, roster_index,
+ * Cold boot load: fetches config_master, emp_data, roster_index,
  * and optionally the active date's roster in parallel (<= 4 Firestore reads).
  */
 export async function bootLoad(activeDate) {
-  const docIds = ["config_master", "master_employees", "roster_index"];
+  const docIds = ["config_master", "emp_data", "roster_index"];
   if (activeDate) docIds.push(`roster_${activeDate}`);
 
   const results = await Promise.all(docIds.map((id) => readDoc(id)));
@@ -261,7 +261,7 @@ export async function saveRoster(roster, employeesMap, config) {
 }
 
 /**
- * Save entire master_employees map (1 document write).
+ * Save entire emp_data map (1 document write in single collection).
  */
 export async function saveEmployees(employeesMap) {
   const payload = {
@@ -269,7 +269,7 @@ export async function saveEmployees(employeesMap) {
     employees: employeesMap,
     updatedAt: new Date().toISOString()
   };
-  await writeDoc("master_employees", payload);
+  await writeDoc("emp_data", payload);
   memCache.employees = employeesMap;
   return payload;
 }

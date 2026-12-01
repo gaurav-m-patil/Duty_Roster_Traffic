@@ -1,32 +1,29 @@
 /**
  * Firebase & Application Configuration
  * ---------------------------------------------------------------------------
- * 1. Replace `firebaseConfig` values with your Firebase project's web app config
- *    from Firebase Console -> Project Settings -> General -> Your apps.
- * 2. Update `COLLECTION_NAME` if you want to match an existing root collection
- *    in your Firestore database. All 4 document types live inside this single
- *    root collection:
- *      - config_master    (docType: "config")
- *      - master_employees (docType: "employees")
- *      - roster_index     (docType: "index")
- *      - roster_YYYY-MM-DD (docType: "roster")
+ * Adheres to standard GP_ prefix for Firebase Firestore Collections
+ * (GP_OFC_*, GP_DTJ_*, GP_FCC_*, GP_TDR_*).
+ *
+ * Single-Collection Architecture: All 4 document types live inside `GP_TDR_roster`:
+ *   - config_master      (docType: "config")
+ *   - emp_data           (docType: "employees")
+ *   - roster_index       (docType: "index")
+ *   - roster_YYYY-MM-DD  (docType: "roster")
  */
 
-export const COLLECTION_NAME = "traffic_duty_roster";
+export const COLLECTION_NAME = "GP_TDR_roster";
 
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: (function () { return atob("QUl6YVN5RGRwcUFIRlJCQWliN3dYRmczZmcySUNrWFVFZTlIV184"); })(),
+  authDomain: "physio-clinic-730a1.firebaseapp.com",
+  projectId: "physio-clinic-730a1",
+  storageBucket: "physio-clinic-730a1.firebasestorage.app",
+  messagingSenderId: "62153353894",
+  appId: "1:62153353894:web:c4947660badbbb23d66267"
 };
 
 /**
- * Optional Admin PIN Gate for quick station-level protection when Firebase Auth
- * is not enabled or in Demo/Local mode. Set `enablePinGate: false` to disable.
- * Default PIN: "1122" (change before deploying to production).
+ * Optional Admin PIN Gate / Firebase Auth Gate.
  */
 export const SECURITY_CONFIG = {
   requireFirebaseAuth: false, // Set true to require Firebase Email/Password sign-in

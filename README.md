@@ -61,7 +61,7 @@ All documents live in one root collection defined by `COLLECTION_NAME` in `js/fi
 | Document ID | `docType` | Purpose |
 |---|---|---|
 | `config_master` | `"config"` | Unit header, shift timings, duty points, rider beats, crane units, night slots |
-| `master_employees` | `"employees"` | Map of all personnel (`employees: { [empId]: EmployeeObject }`) |
+| `emp_data` | `"employees"` | Map of all personnel (`employees: { [empId]: EmployeeObject }`) |
 | `roster_index` | `"index"` | Lightweight date metadata index for fast calendar/history lookup |
 | `roster_YYYY-MM-DD` | `"roster"` | Daily roster assignments, overrides, and frozen `leaveSnapshot` |
 
@@ -73,16 +73,16 @@ All documents live in one root collection defined by `COLLECTION_NAME` in `js/fi
 2. Enable **Cloud Firestore** (Start in production mode).
 3. *(Recommended)* Enable **Authentication -> Email/Password** and create admin user accounts.
 4. Register a **Web App** in Project Settings and copy `firebaseConfig` into `js/firebase-config.js`.
-5. Set `COLLECTION_NAME` in `js/firebase-config.js` (default: `"traffic_duty_roster"`).
+5. Set `COLLECTION_NAME` in `js/firebase-config.js` (default: `"GP_TDR_roster"`, adhering to the `GP_` prefix standard).
 6. Paste the rules from `firestore.rules` into **Firestore Database -> Rules** (update the collection name if you changed `COLLECTION_NAME`):
 
 ```javascript
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /traffic_duty_roster/{docId} {
+    match /GP_TDR_roster/{docId} {
       allow read, write: if request.auth != null
-        && docId.matches('^(config_master|master_employees|roster_index|roster_\\d{4}-\\d{2}-\\d{2})$');
+        && docId.matches('^(config_master|emp_data|master_employees|roster_index|roster_\\d{4}-\\d{2}-\\d{2})$');
     }
   }
 }
