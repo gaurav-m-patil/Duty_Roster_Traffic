@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Mumbai Traffic Police - Dadar Division | Duty Roster</title>
+  <link rel="icon" type="image/jpeg" href="./assets/logo.jpg" />
+  <link rel="apple-touch-icon" href="./assets/logo.jpg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <!-- SheetJS for .xlsx import/export -->
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF & jsPDF-AutoTable for official A4 PDF export -->
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <!-- Branded Splash Screen Overlay -->
+  <div id="splash-overlay" class="splash-overlay" role="status" aria-label="Loading application">
+    <div class="splash-card">
+      <div class="splash-logo-wrap">
+        <img src="./assets/logo.jpg" alt="Mumbai Traffic Police Logo" class="splash-logo" />
+      </div>
+      <div class="splash-title">Mumbai Traffic Police</div>
+      <div class="splash-subtitle">Dadar Division — Duty Roster</div>
+      <div class="splash-spinner" aria-hidden="true"></div>
+      <div class="splash-status" id="splash-status">Initializing roster workspace…</div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="./assets/logo.jpg" alt="Mumbai Traffic Police Logo" class="brand-logo" />
+      <div class="brand-text">
+        <div class="brand-title" id="header-unit-name">Mumbai Traffic Police - Dadar Division</div>
+        <div class="brand-sub">Enterprise Shift Roster &amp; Strength Management</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Main Navigation">
+      <button class="nav-tab active" data-view="roster">Roster</button>
+      <button class="nav-tab" data-view="directory">Staff &amp; Leaves</button>
+      <button class="nav-tab" data-view="config">Config</button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="status-pill" id="db-status-pill">Local Mode • 0 reads</span>
+      <button class="btn btn-sm btn-warning desktop-only" id="btn-seed-sample" title="Load built-in 94 personnel + sample 2025-08-17 roster">Load Sample Data</button>
+      <button class="btn btn-sm desktop-only" id="btn-auth-action">Auth</button>
+      <div class="overflow-menu-wrap">
+        <button class="btn btn-sm mobile-overflow-btn" id="btn-mobile-overflow" aria-label="More actions" aria-expanded="false">⋯</button>
+        <div class="overflow-dropdown hidden" id="mobile-overflow-dropdown">
+          <button type="button" data-proxy="btn-copy-prev">Copy Prev Day</button>
+          <button type="button" data-proxy="btn-check-conflicts">Check Conflicts</button>
+          <button type="button" data-proxy="btn-undo">Undo</button>
+          <button type="button" data-proxy="btn-redo">Redo</button>
+          <button type="button" data-proxy="btn-whatsapp-copy">WhatsApp Copy</button>
+          <button type="button" data-proxy="btn-excel-modal">Excel Import/Export</button>
+          <button type="button" data-proxy="btn-seed-sample">Load Sample Data</button>
+          <button type="button" data-proxy="btn-auth-action">Auth / Sign In</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- View 1: Roster Builder -->
+  <main id="view-roster">
+    <!-- Action Bar (Compact & Sticky on Mobile) -->
+    <div class="action-bar">
+      <div class="action-group date-group">
+        <div class="date-box">
+          <label for="roster-date-input" class="date-label">Date:</label>
+          <input type="date" id="roster-date-input" />
+          <span class="weekday-tag" id="roster-weekday-tag">—</span>
+        </div>
+        <select id="roster-history-select" class="btn btn-sm" title="Jump to saved roster date">
+          <option value="">Saved Dates…</option>
+        </select>
+        <span class="dirty-badge hidden" id="dirty-indicator">Unsaved</span>
+        <span class="finalized-badge hidden" id="finalized-indicator">FINALIZED</span>
+      </div>
+
+      <div class="action-group primary-actions">
+        <button class="btn btn-sm desktop-only" id="btn-copy-prev" title="Copy assignments from previous saved day">Copy Prev</button>
+        <button class="btn btn-sm btn-primary" id="btn-new-week" title="Copy previous day &amp; swap Shift 1 <-> Shift 2 for rotatable points">New Week</button>
+        <button class="btn btn-sm" id="btn-add-point-top" title="Add a new duty point">+ Add Point</button>
+        <button class="btn btn-sm desktop-only" id="btn-check-conflicts">Conflicts</button>
+        <button class="btn btn-sm desktop-only" id="btn-undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+        <button class="btn btn-sm desktop-only" id="btn-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>
+        <button class="btn btn-sm" id="btn-save-draft">Save</button>
+        <button class="btn btn-sm btn-success" id="btn-finalize">Finalize</button>
+        <button class="btn btn-sm btn-primary" id="btn-export-pdf">PDF</button>
+        <button class="btn btn-sm desktop-only" id="btn-whatsapp-copy" title="Copy WhatsApp/SMS summary">WhatsApp</button>
+        <button class="btn btn-sm desktop-only" id="btn-excel-modal">Excel</button>
+      </div>
+    </div>
+
+    <!-- Live Strength Counter Bar -->
+    <div class="strength-bar" id="strength-bar"></div>
+
+    <!-- Mobile Segmented Shift Filter (visible < 768px) -->
+    <div class="mobile-shift-bar" id="mobile-shift-bar">
+      <div class="segmented-control" role="tablist" aria-label="Shift Filter">
+        <button type="button" class="seg-btn active" data-mobile-shift="both">Both Shifts</button>
+        <button type="button" class="seg-btn" data-mobile-shift="shift1">Shift 1 (07–15)</button>
+        <button type="button" class="seg-btn" data-mobile-shift="shift2">Shift 2 (15–23)</button>
+      </div>
+    </div>
+
+    <!-- Split-Pane Roster Workspace -->
+    <div class="workspace-split">
+      <!-- Left/Center: 5 Official Sections -->
+      <div class="roster-canvas" id="roster-canvas">
+        <!-- 1. Main Duty Points -->
+        <section class="section-card">
+          <div class="section-header">
+            <h3>1. Main Duty Points</h3>
+            <span class="section-hint">Drag handle (⋮⋮) or long-press to move/swap • Tap slot to assign</span>
+          </div>
+          <!-- Desktop Table -->
+          <table class="roster-table desktop-table" id="main-duty-table">
+            <thead>
+              <tr>
+                <th class="sr-col">Sr No.</th>
+                <th id="th-shift1">First Shift Duty</th>
+                <th class="place-col">Duty Place</th>
+                <th id="th-shift2">Second Shift Duty</th>
+              </tr>
+            </thead>
+            <tbody id="main-duty-tbody"></tbody>
+          </table>
+          <!-- Mobile Stacked Cards (< 768px) -->
+          <div class="mobile-cards-list" id="main-duty-cards"></div>
+          <div class="section-footer-actions">
+            <button type="button" class="btn btn-primary" id="btn-add-point-bottom">+ Add Point</button>
+          </div>
+        </section>
+
+        <!-- 2. Rider Duty -->
+        <section class="section-card">
+          <div class="section-header">
+            <h3>2. Rider Duty (One Rider, One Vehicle)</h3>
+          </div>
+          <table class="roster-table desktop-table" id="rider-duty-table">
+            <thead>
+              <tr>
+                <th class="sr-col">Sr No.</th>
+                <th>First Shift Duty</th>
+                <th class="place-col">Duty Place (Road Name)</th>
+                <th>Second Shift Duty</th>
+              </tr>
+            </thead>
+            <tbody id="rider-duty-tbody"></tbody>
+          </table>
+          <div class="mobile-cards-list" id="rider-duty-cards"></div>
+        </section>
+
+        <!-- 3. Crane Duty -->
+        <section class="section-card">
+          <div class="section-header">
+            <h3>3. Crane Duty</h3>
+          </div>
+          <table class="roster-table desktop-table" id="crane-duty-table">
+            <thead>
+              <tr>
+                <th class="sr-col">Sr No.</th>
+                <th style="width:26%;">Crane Type</th>
+                <th style="width:40%;">Employee Name / Buckle No / Mobile No</th>
+                <th>Road Name (Editable)</th>
+              </tr>
+            </thead>
+            <tbody id="crane-duty-tbody"></tbody>
+          </table>
+          <div class="mobile-cards-list" id="crane-duty-cards"></div>
+        </section>
+
+        <!-- 4. Night Duty Staff -->
+        <section class="section-card">
+          <div class="section-header">
+            <h3>4. Night Duty Staff</h3>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" id="btn-add-night-slot">+ Slot</button>
+              <button class="btn btn-sm" id="btn-remove-night-slot">- Slot</button>
+            </div>
+          </div>
+          <table class="roster-table" id="night-duty-table">
+            <thead>
+              <tr>
+                <th class="sr-col">Sr No.</th>
+                <th>Employee Name / Buckle No / Mobile No</th>
+              </tr>
+            </thead>
+            <tbody id="night-duty-tbody"></tbody>
+          </table>
+        </section>
+
+        <!-- 5. Weekly Off & Leave Summary -->
+        <section class="section-card">
+          <div class="section-header">
+            <h3>5. Weekly Off / Leave Summary</h3>
+            <button class="btn btn-sm btn-primary" id="btn-quick-add-leave">+ Add Leave</button>
+          </div>
+          <table class="roster-table" id="leave-summary-table">
+            <thead>
+              <tr>
+                <th class="sr-col">Sr No.</th>
+                <th style="width:24%;">Category</th>
+                <th>Employee Name / Buckle No / Mobile No</th>
+              </tr>
+            </thead>
+            <tbody id="leave-summary-tbody"></tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- Mobile Bottom Sheet Backdrop -->
+      <div class="sheet-backdrop hidden" id="sheet-backdrop"></div>
+
+      <!-- Right Sticky Sidebar (Desktop) / Slide-Up Bottom Sheet (Mobile) -->
+      <aside class="staff-sidebar" id="staff-sidebar" aria-label="Available Staff Pool">
+        <div class="sheet-handle-bar" id="sheet-close-bar">
+          <div class="sheet-grabber"></div>
+          <span class="sheet-context-label" id="sheet-context-label">Tap staff to assign</span>
+          <button type="button" class="btn btn-sm" id="btn-close-sheet">Done</button>
+        </div>
+        <div class="sidebar-top">
+          <div class="sidebar-title-row">
+            <h3>Available Staff Pool</h3>
+            <span id="pool-count-label" style="font-size:11px;font-weight:700;color:#475569;">0 matching staff</span>
+          </div>
+          <div class="search-wrap">
+            <input type="search" id="staff-search-input" class="search-input" placeholder="Search Name, Buckle No, Rank, Mobile…" autocomplete="off" />
+            <button type="button" class="search-clear-btn hidden" id="btn-clear-staff-search" aria-label="Clear search">×</button>
+          </div>
+          <div class="filter-pills" id="pool-filter-pills">
+            <button class="filter-pill active" data-filter="available">Available</button>
+            <button class="filter-pill" data-filter="pc">PC/WPC</button>
+            <button class="filter-pill" data-filter="hc">HC/WHC</button>
+            <button class="filter-pill" data-filter="drivers">Drivers</button>
+            <button class="filter-pill" data-filter="officers">Officers</button>
+            <button class="filter-pill" data-filter="assigned">Assigned</button>
+            <button class="filter-pill" data-filter="unavailable">On Leave/Off</button>
+          </div>
+        </div>
+        <div class="staff-list" id="staff-pool-list"></div>
+      </aside>
+    </div>
+
+    <!-- Floating Thumb-Zone FAB for Mobile Staff Pool -->
+    <button type="button" class="mobile-fab" id="btn-mobile-assign-fab" aria-label="Open Available Staff Pool">
+      + Assign Staff
+    </button>
+  </main>
+
+  <!-- View 2: Staff Directory & Leave Manager -->
+  <section id="view-directory" class="page-container hidden">
+    <div class="card">
+      <div class="toolbar-row">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="subtab-emp-btn">Employee Directory</button>
+          <button class="btn" id="subtab-leave-btn">Leave &amp; Absence Manager</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;max-width:520px;align-items:center;">
+          <div class="search-wrap" style="flex:1;min-width:180px;margin:0;">
+            <input type="search" id="dir-search-input" class="search-input" style="margin:0;" placeholder="Search Name, Buckle No, Rank, Mobile…" autocomplete="off" />
+            <button type="button" class="search-clear-btn hidden" id="btn-clear-dir-search" aria-label="Clear directory search">×</button>
+          </div>
+          <button class="btn btn-primary" id="btn-add-employee">+ Employee</button>
+          <button class="btn btn-success" id="btn-dir-add-leave">+ Leave</button>
+        </div>
+      </div>
+
+      <div class="table-scroll-wrap" id="dir-employees-panel">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Sr</th>
+              <th>Rank</th>
+              <th>Buckle No</th>
+              <th>Full Name</th>
+              <th>Mobile</th>
+              <th>Weekly Off</th>
+              <th>Active Leave</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dir-employees-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-scroll-wrap hidden" id="dir-leaves-panel">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Leave Type</th>
+              <th>From Date</th>
+              <th>To Date</th>
+              <th>Remarks</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dir-leaves-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- View 3: Master Configuration -->
+  <section id="view-config" class="page-container hidden">
+    <div class="card">
+      <div class="toolbar-row">
+        <h3 style="margin:0;">Master Unit &amp; Shift Configuration</h3>
+        <button class="btn btn-primary" id="btn-save-config">Save Configuration</button>
+      </div>
+      <div class="form-grid" id="config-general-form"></div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar-row">
+        <h3 style="margin:0;">Main Duty Points</h3>
+        <button class="btn btn-sm btn-primary" id="btn-add-duty-point">+ Add Duty Point</button>
+      </div>
+      <div class="table-scroll-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Sr</th>
+              <th>Duty Point Name</th>
+              <th>Slots / Shift</th>
+              <th>Category</th>
+              <th>Rotates Weekly</th>
+              <th>Active</th>
+              <th>Order</th>
+            </tr>
+          </thead>
+          <tbody id="config-points-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar-row">
+        <h3 style="margin:0;">Rider Beats &amp; Crane Units</h3>
+      </div>
+      <div class="table-scroll-wrap" id="config-rider-crane-panel"></div>
+    </div>
+  </section>
+
+  <!-- Modal Container -->
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modal-title">Modal</h3>
+        <button class="btn btn-sm" id="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

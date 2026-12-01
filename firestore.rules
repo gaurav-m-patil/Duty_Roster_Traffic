@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Single-collection architecture: replace `traffic_duty_roster` if you changed COLLECTION_NAME
+    match /traffic_duty_roster/{docId} {
+      // Production: Require authenticated Firebase user
+      allow read, write: if request.auth != null
+        && docId.matches('^(config_master|master_employees|roster_index|roster_\\d{4}-\\d{2}-\\d{2})$');
+
+      // Note: For private internal testing without Firebase Auth, you may temporarily
+      // replace `request.auth != null` with `true`, then re-enable auth before production.
+    }
+  }
+}

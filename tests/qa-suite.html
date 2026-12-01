@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>QA Self-Test Runner — Traffic Police Duty Roster</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body class="page-container">
+  <div class="card">
+    <div class="toolbar-row">
+      <div>
+        <h2 style="margin:0;">Automated QA Self-Test Runner</h2>
+        <p style="margin:4px 0 0;color:#475569;">Verifies Data Integrity, Weekly Rotation, Conflict/Leave Engine, Persistence, and PDF Export</p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary" id="btn-run-qa">Re-Run All Tests</button>
+        <a class="btn" href="../index.html">← Back to App</a>
+      </div>
+    </div>
+    <div id="qa-summary" style="margin-bottom:12px;font-weight:700;">Running…</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Test Case</th>
+          <th>Status</th>
+          <th>Time</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="qa-tbody"></tbody>
+    </table>
+  </div>
+
+  <script type="module">
+    import { runAllQaTests } from "../js/qa-tests.js";
+
+    async function exec() {
+      const results = await runAllQaTests();
+      const passed = results.filter((r) => r.status === "PASS").length;
+      const failed = results.filter((r) => r.status === "FAIL").length;
+      const sumEl = document.getElementById("qa-summary");
+      sumEl.textContent = `Total: ${results.length} | Passed: ${passed} | Failed: ${failed}`;
+      sumEl.style.color = failed === 0 ? "#059669" : "#dc2626";
+
+      document.getElementById("qa-tbody").innerHTML = results
+        .map(
+          (r) => `
+          <tr>
+            <td><strong>${r.category}</strong></td>
+            <td>${r.name}</td>
+            <td><span class="badge" style="background:${r.status === "PASS" ? "#dcfce7" : "#fee2e2"};color:${r.status === "PASS" ? "#166534" : "#991b1b"};">${r.status}</span></td>
+            <td>${r.ms} ms</td>
+            <td style="color:#dc2626;">${r.error || "OK"}</td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+
+    window.addEventListener("load", exec);
+    document.getElementById("btn-run-qa").addEventListener("click", exec);
+  </script>
+</body>
+</html>
